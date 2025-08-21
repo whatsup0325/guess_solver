@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3 位數 幾A幾B 解答器</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #121a2b;
+        --muted: #7d8aa8;
+        --txt: #e6ecff;
+        --accent: #5b9dff;
+        --ok: #3ad29f;
+        --warn: #ffcc66;
+        --err: #ff6b6b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
+          Helvetica, Arial;
+        color: var(--txt);
+        background: radial-gradient(
+          1200px 700px at 10% 0%,
+          #152245,
+          #0b1020 60%
+        );
+      }
+      header {
+        padding: 24px 16px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: 0.5px;
+      }
+      .app {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid #1d2740;
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 10px 30px rgb(0 0 0 / 30%);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      .row > * {
+        flex: 0 0 auto;
+      }
+      .grow {
+        flex: 1 1 auto;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .stat {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .stat .pill {
+        background: #0f1628;
+        border: 1px solid #1d2740;
+        border-radius: 12px;
+        padding: 10px 12px;
+        text-align: center;
+      }
+      .pill b {
+        display: block;
+        font-size: 20px;
+      }
+      input[type="text"] {
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid #2a385c;
+        background: #0f1628;
+        color: var(--txt);
+      }
+      .btn {
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid #2a385c;
+        background: #13213c;
+        color: var(--txt);
+        cursor: pointer;
+        font-weight: 600;
+        min-width: 36px;
+      }
+      .btn:hover {
+        filter: brightness(1.1);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .btn.primary {
+        background: linear-gradient(180deg, #2a6bff, #2e57d8);
+        border-color: #274fb9;
+      }
+      .btn.ghost {
+        background: transparent;
+      }
+      .btn.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+      }
+      .hint {
+        margin-top: 8px;
+        font-size: 14px;
+      }
+      .guess {
+        font-size: 40px;
+        letter-spacing: 6px;
+        font-weight: 800;
+      }
+      .good {
+        color: var(--ok);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--err);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      th,
+      td {
+        padding: 10px 8px;
+        border-bottom: 1px solid #1d2740;
+        text-align: left;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .footer {
+        margin-top: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      details {
+        margin-top: 10px;
+      }
+      code {
+        background: #0f1628;
+        padding: 2px 6px;
+        border-radius: 6px;
+        border: 1px solid #1d2740;
+      }
+    </style>
+  </head>
+  <body style="height: 100vh;">
+    <header>
+      <h1>3 位數 幾A幾B 解答器</h1>
+      <div class="muted">
+        數字不重複，例如 123。你只要回饋幾A幾B，我來幫你縮小解答到猜中為止。
+      </div>
+    </header>
+
+    <div class="app">
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="muted">目前猜測</div>
+            <div id="guess" class="guess">— — —</div>
+          </div>
+          <div>
+            <button id="btnNew" class="btn">重置</button>
+          </div>
+        </div>
+
+        <div class="stat">
+          <div class="pill">
+            <b id="remain">1000</b><span class="muted">剩餘可能</span>
+          </div>
+          <div class="pill">
+            <b id="steps">0</b><span class="muted">步數</span>
+          </div>
+          <div class="pill">
+            <b id="status">準備中</b><span class="muted">狀態</span>
+          </div>
+        </div>
+
+        <!-- 改成 0~3 四顆按鈕 -->
+        <div class="row" style="margin-top: 14px">
+          <div style="display: flex; align-items: center">
+            <span class="muted">A：</span>
+            <div id="btnGroupA" class="row">
+              <button class="btn ghost" data-val="0">0</button>
+              <button class="btn ghost" data-val="1">1</button>
+              <button class="btn ghost" data-val="2">2</button>
+              <button class="btn ghost" data-val="3">3</button>
+            </div>
+          </div>
+          <div style="margin-left: 24px; display: flex; align-items: center">
+            <span class="muted">B：</span>
+            <div id="btnGroupB" class="row">
+              <button class="btn ghost" data-val="0">0</button>
+              <button class="btn ghost" data-val="1">1</button>
+              <button class="btn ghost" data-val="2">2</button>
+              <button class="btn ghost" data-val="3">3</button>
+            </div>
+          </div>
+          <button style="margin-left: 24px;" id="btnSubmit" class="btn primary">送出回饋</button>
+          <button id="btnUndo" class="btn ghost">復原上一步</button>
+          <button id="btnNext" class="btn">下一個猜測</button>
+        </div>
+        <div id="msg" class="hint"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>猜測</th>
+              <th>A</th>
+              <th>B</th>
+              <th>剩餘候選</th>
+            </tr>
+          </thead>
+          <tbody id="log"></tbody>
+        </table>
+
+        <details>
+          <summary>查看部分候選</summary>
+          <div id="peek" class="hint"></div>
+        </details>
+      </div>
+    </div>
+
+    <script>
+      // 產生所有 3 位不重複數字（允許 0 開頭）
+      function allCandidates() {
+        const digits = "123456789".split(""); // 改成 1~9
+        const out = [];
+        for (let i = 0; i < digits.length; i++) {
+          for (let j = 0; j < digits.length; j++) {
+            if (j === i) continue;
+            for (let k = 0; k < digits.length; k++) {
+              if (k === i || k === j) continue;
+              out.push("" + digits[i] + digits[j] + digits[k]);
+            }
+          }
+        }
+        return out;
+      }
+
+      // 幾A幾B計算
+      function feedback(guess, answer) {
+        let A = 0,
+          B = 0;
+        for (let i = 0; i < 3; i++) if (guess[i] === answer[i]) A++;
+        for (let g of guess) if (answer.includes(g)) B++;
+        B -= A;
+        return [A, B];
+      }
+
+      const state = {
+        pool: [],
+        history: [], // {guess, A, B, remain}
+        current: null,
+      };
+
+      function reset() {
+        state.pool = allCandidates();
+        state.history = [];
+        state.current = state.pool[0];
+        render();
+        setStatus("就緒，請輸入回饋");
+      }
+
+      function setStatus(t, cls) {
+        const el = document.getElementById("status");
+        el.textContent = t;
+        el.className = cls || "";
+      }
+
+      function render() {
+        document.getElementById("guess").textContent = state.current || "— — —";
+        document.getElementById("remain").textContent = state.pool.length;
+        document.getElementById("steps").textContent = state.history.length;
+
+        const log = document.getElementById("log");
+        log.innerHTML = state.history
+          .map(
+            (h, idx) =>
+              `<tr><td>${idx + 1}</td><td><b>${h.guess}</b></td><td>${
+                h.A
+              }</td><td>${h.B}</td><td>${h.remain}</td></tr>`
+          )
+          .join("");
+
+        const peek = document.getElementById("peek");
+        const sample = state.pool.slice(0, Math.min(30, state.pool.length));
+        peek.textContent =
+          sample.join(" ") +
+          (state.pool.length > sample.length
+            ? ` …（共 ${state.pool.length} 個）`
+            : "");
+      }
+
+      function nextGuess() {
+        if (state.pool.length === 0) {
+          setStatus("無候選，可能有輸入錯誤", "bad");
+          return;
+        }
+        state.current = state.pool[0]; // 簡單策略：取第一個
+        render();
+      }
+
+      function applyFeedback(A, B) {
+        if (state.current == null) return;
+        if (A < 0 || B < 0 || A > 3 || B > 3 || A + B > 3) {
+          showMsg("A、B 必須介於 0~3，且 A+B ≤ 3。", "warn");
+          return;
+        }
+
+        const g = state.current;
+        state.pool = state.pool.filter((p) => {
+          const [a, b] = feedback(g, p);
+          return a === A && b === B;
+        });
+
+        state.history.push({ guess: g, A, B, remain: state.pool.length });
+
+        if (A === 3) {
+          setStatus("猜中！", "good");
+          showMsg(`答案是 ${g} 🎉`, "good");
+          state.current = g;
+          render();
+          return;
+        }
+
+        if (state.pool.length === 0) {
+          setStatus("無候選，可能回饋有誤", "bad");
+          showMsg("無候選，請檢查先前回饋是否正確。", "bad");
+          state.current = null;
+          render();
+          return;
+        }
+
+        state.current = state.pool[0];
+        setStatus("持續推理中…");
+        render();
+      }
+
+      function undo() {
+        if (state.history.length === 0) return;
+        const hist = state.history.slice(0, -1);
+        state.pool = allCandidates();
+        for (const h of hist) {
+          state.pool = state.pool.filter((p) => {
+            const [a, b] = feedback(h.guess, p);
+            return a === h.A && b === h.B;
+          });
+        }
+        state.history = hist;
+        state.current = state.pool[0] || null;
+        setStatus("已復原一步");
+        render();
+      }
+
+      function showMsg(t, kind) {
+        const el = document.getElementById("msg");
+        el.textContent = t;
+        el.className = "hint " + (kind || "");
+        if (t)
+          setTimeout(() => {
+            el.textContent = "";
+            el.className = "hint";
+          }, 2500);
+      }
+
+      function autoSolve(secret) {
+        if (!/^\d{3}$/.test(secret))
+          return showMsg("祕密需為 3 位數字", "warn");
+        if (new Set(secret).size !== 3) return showMsg("數字不可重複", "warn");
+
+        reset();
+        const tick = () => {
+          if (!state.current) return;
+          const [A, B] = feedback(state.current, secret);
+          applyFeedback(A, B);
+          if (A === 3) return;
+          setTimeout(tick, 0);
+        };
+        tick();
+      }
+
+      // --- 新增 0/1/2/3 按鈕組 ---
+      let selectedA = 0;
+      let selectedB = 0;
+
+      function setupToggle(groupId, callback) {
+        const group = document.getElementById(groupId);
+        group.querySelectorAll("button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            group
+              .querySelectorAll("button")
+              .forEach((b) => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            callback(parseInt(btn.dataset.val));
+          });
+        });
+        // 預設選 0
+        group.querySelector('button[data-val="0"]').classList.add("selected");
+      }
+
+      setupToggle("btnGroupA", (val) => (selectedA = val));
+      setupToggle("btnGroupB", (val) => (selectedB = val));
+
+      // 綁定事件
+      document.getElementById("btnNew").addEventListener("click", reset);
+      document.getElementById("btnNext").addEventListener("click", nextGuess);
+      document.getElementById("btnUndo").addEventListener("click", undo);
+      document.getElementById("btnSubmit").addEventListener("click", () => {
+        applyFeedback(selectedA, selectedB);
+      });
+
+      // 初始
+      reset();
+    </script>
+  </body>
+</html>
